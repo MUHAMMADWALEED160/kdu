@@ -10,7 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // =========================================================================
     const db = window.kduDB;
     let currentUser = null;
-    let activeModule = 'notices'; // Default initial module
+    let activeModule = 'home'; // Default initial module: the Home / What's New page
 
     // Top Navigation & Layout DOM Elements
     const portalNavbar = document.getElementById('portalNavbar');
@@ -44,6 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // System Title Map
     const SYSTEM_TITLES = {
+        home: 'Home · What\u2019s New',
         notices: '1. University Information & Lost/Found System',
         events: '2. University Event Management System',
         library: '3. Online Book Store / Library Exchange',
@@ -232,6 +233,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Logout
     btnLogout.addEventListener('click', () => {
+        clearInterval(heroTimer);
+        activeModule = 'home'; // next login starts on the Home page again
         db.signOut();
         currentUser = null;
         dashboardView.classList.add('hidden');
@@ -286,6 +289,9 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     const switchModule = (modName) => {
+        clearInterval(heroTimer); // stop the Home banner's auto-slide when leaving Home
+        heroTimer = null;
+        portalContent.onclick = null; // remove the Home page's click handler
         activeModule = modName;
         topCurrentSystemTitle.textContent = SYSTEM_TITLES[modName] || 'KDU Global Student Portal';
 
@@ -295,6 +301,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Route to module renderer
         switch (modName) {
+            case 'home': renderHomeModule(); break;
             case 'notices': renderNoticesModule(); break;
             case 'events': renderEventsModule(); break;
             case 'library': renderLibraryModule(); break;
@@ -330,6 +337,306 @@ document.addEventListener('DOMContentLoaded', () => {
     // (Date helpers localDateStr() and daysFromToday() come from db.js, which loads first.)
     const emptyTableRow = (colspan, text) =>
         `<tr><td colspan="${colspan}" class="table-empty">${text}</td></tr>`;
+
+    // =========================================================================
+    // HOME: WHAT'S NEW (Chrome Web Store style)
+    // A rotating banner of the most important updates, "you might like" cards
+    // picked for this user, and a feed of the latest activity.
+    // =========================================================================
+    let heroTimer = null;   // auto-slide interval of the banner
+    let heroIndex = 0;      // which banner slide is showing
+
+    // Small icons (same style as the sidebar) used on the banner and the cards
+    const HOME_ICONS = {
+        notice: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path>',
+        event: '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>',
+        quiz: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="9" y1="15" x2="15" y2="15"></line>',
+        assignment: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line>',
+        media: '<rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect><line x1="7" y1="2" x2="7" y2="22"></line><line x1="17" y1="2" x2="17" y2="22"></line><line x1="2" y1="12" x2="22" y2="12"></line>',
+        club: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path>',
+        book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>',
+        counseling: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>',
+        facility: '<rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect><line x1="9" y1="22" x2="9" y2="18"></line><line x1="15" y1="22" x2="15" y2="18"></line>'
+    };
+    const homeIcon = (kind, size = 22) =>
+        `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${HOME_ICONS[kind] || HOME_ICONS.notice}</svg>`;
+
+    // Decorative art on the right of the banner: pixel squares, two star bursts and the
+    // slide's icon in a gold badge. Pure SVG, no image files needed.
+    const heroArt = (kind) => `
+        <svg class="hero-art-svg" viewBox="0 0 360 260" aria-hidden="true">
+            <rect x="18" y="26" width="34" height="34" fill="#C29B38" opacity="0.9"/>
+            <rect x="60" y="26" width="18" height="18" fill="#FFFFFF" opacity="0.15"/>
+            <rect x="300" y="18" width="26" height="26" fill="#F06A3C"/>
+            <rect x="318" y="62" width="18" height="18" fill="#FFFFFF" opacity="0.2"/>
+            <rect x="34" y="200" width="22" height="22" fill="#FFFFFF" opacity="0.18"/>
+            <rect x="286" y="206" width="40" height="22" fill="#C29B38" opacity="0.75"/>
+            <rect x="96" y="226" width="64" height="14" fill="#7C93C3" opacity="0.5"/>
+            <rect x="210" y="14" width="70" height="12" fill="#7C93C3" opacity="0.45"/>
+            <polygon points="62,120 72,140 94,136 80,152 92,172 70,164 58,184 54,162 32,156 52,144 44,124 62,134" fill="#F06A3C"/>
+            <polygon points="300,112 307,126 322,124 312,136 320,150 305,144 296,158 293,142 278,137 292,129 286,115 297,122" fill="#E2B84A"/>
+            <circle cx="180" cy="130" r="78" fill="#FFFFFF" opacity="0.06"/>
+            <rect x="122" y="72" width="116" height="116" rx="28" fill="#E2B84A"/>
+            <g transform="translate(144 94) scale(3)" fill="none" stroke="#0F2C59" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${HOME_ICONS[kind] || HOME_ICONS.notice}</g>
+        </svg>`;
+
+    // "2 days ago", "in 3 days", "today"
+    const relativeDay = (dateStr) => {
+        const d = new Date(dateStr);
+        if (isNaN(d)) return '';
+        const days = Math.round((d - new Date()) / 86400000);
+        if (days === 0) return 'today';
+        if (days === -1) return 'yesterday';
+        if (days === 1) return 'tomorrow';
+        return days < 0 ? `${-days} days ago` : `in ${days} days`;
+    };
+    const shorten = (text, n) => (text && text.length > n ? text.slice(0, n).trim() + '…' : (text || ''));
+
+    // An event date is free text like "2026-12-05 14:00". Turn it into a Date (or null).
+    const eventDate = (evt) => {
+        const d = new Date(String(evt.date).replace(' ', 'T'));
+        return isNaN(d) ? null : d;
+    };
+
+    // Build the banner slides from live data: one per kind of update, newest/most urgent first
+    const buildHeroSlides = (isAdmin) => {
+        const slides = [];
+        const now = new Date();
+
+        const notices = db.getNotices();
+        const notice = notices.find(n => n.priority === 'Urgent') || notices[0];
+        if (notice) {
+            slides.push({
+                kind: 'notice',
+                tag: notice.priority === 'Urgent' ? 'Urgent notice' : 'Latest notice',
+                title: notice.title,
+                sub: shorten(notice.content, 120),
+                cta: 'Read notices', go: 'notices'
+            });
+        }
+
+        const nextEvent = db.getEvents()
+            .filter(e => eventDate(e) && eventDate(e) >= now)
+            .sort((a, b) => eventDate(a) - eventDate(b))[0];
+        if (nextEvent) {
+            const seatsLeft = Math.max(0, nextEvent.capacity - nextEvent.registered_count);
+            slides.push({
+                kind: 'event',
+                tag: 'Upcoming event',
+                title: nextEvent.title,
+                sub: `${formatDate(eventDate(nextEvent))} · ${nextEvent.venue} · ${seatsLeft} seats left`,
+                cta: isAdmin ? 'Manage events' : 'Register now', go: 'events'
+            });
+        }
+
+        const quizzes = db.getQuizzes();
+        const attempted = db.getQuizAttempts(currentUser.id).map(a => a.quiz_id);
+        const quiz = isAdmin ? quizzes[quizzes.length - 1] : quizzes.find(q => !attempted.includes(q.id));
+        if (quiz) {
+            slides.push({
+                kind: 'quiz',
+                tag: isAdmin ? 'Latest quiz' : 'Quiz waiting for you',
+                title: quiz.title,
+                sub: `${quiz.course} · ${quiz.questions.length} questions · ${quiz.time_limit_mins} minutes`,
+                cta: isAdmin ? 'Open quizzes' : 'Start quiz', go: 'quizzes'
+            });
+        }
+
+        const dueSoon = db.getAssignments().find(a => new Date(a.due_date) > now);
+        if (dueSoon) {
+            slides.push({
+                kind: 'assignment',
+                tag: 'Due soon',
+                title: dueSoon.title,
+                sub: `${dueSoon.course} · due ${formatDate(dueSoon.due_date)} (${relativeDay(dueSoon.due_date)})`,
+                cta: isAdmin ? 'View submissions' : 'Submit work', go: 'assignments'
+            });
+        }
+
+        const screening = db.getMedia()[0];
+        if (screening) {
+            slides.push({
+                kind: 'media',
+                tag: 'Campus screening',
+                title: screening.title,
+                sub: `${screening.screening_date} · ${screening.hall}`,
+                cta: 'Reserve a seat', go: 'media'
+            });
+        }
+        return slides;
+    };
+
+    // "You might like": things this student has not done yet, mixed from several modules
+    const buildForYouCards = () => {
+        const now = new Date();
+        const groups = [];
+
+        const myClubs = db.getUserClubs(currentUser.id);
+        groups.push(db.getClubs().filter(c => !myClubs.includes(c.id)).map(c => ({
+            kind: 'club', label: 'Club', title: c.name,
+            meta: `${c.members_count} members · ${c.category}`, cta: 'View club', go: 'clubs'
+        })));
+
+        groups.push(db.getEvents()
+            .filter(e => eventDate(e) && eventDate(e) >= now && !e.participants.some(p => p.user_id === currentUser.id))
+            .map(e => ({
+                kind: 'event', label: 'Event', title: e.title,
+                meta: `${formatDate(eventDate(e))} · ${e.venue}`, cta: 'See event', go: 'events'
+            })));
+
+        const attempted = db.getQuizAttempts(currentUser.id).map(a => a.quiz_id);
+        groups.push(db.getQuizzes().filter(q => !attempted.includes(q.id)).map(q => ({
+            kind: 'quiz', label: 'Quiz', title: q.title,
+            meta: `${q.questions.length} questions · ${q.time_limit_mins} min`, cta: 'Take quiz', go: 'quizzes'
+        })));
+
+        groups.push(db.getBooks().filter(b => b.status === 'Available').map(b => ({
+            kind: 'book', label: 'Book', title: b.title,
+            meta: `${b.course_code} · ${b.author}`, cta: 'Borrow', go: 'library'
+        })));
+
+        // Take one from each group in turn, so the four cards show a mix
+        const cards = [];
+        for (let round = 0; cards.length < 4 && groups.some(g => g.length > round); round++) {
+            groups.forEach(g => { if (g[round] && cards.length < 4) cards.push(g[round]); });
+        }
+        return cards;
+    };
+
+    // Admin version of the cards: what needs attention, with counts
+    const buildAdminCards = () => {
+        const ungraded = db.getSubmissions().filter(s => s.status !== 'Graded').length;
+        const sessions = db.getAppointments().filter(a => a.status === 'Scheduled').length;
+        const bookings = db.getBookings().filter(b => b.status !== 'Cancelled').length;
+        const openItems = db.getLostFound().filter(i => i.status !== 'Claimed').length;
+        return [
+            { kind: 'assignment', label: 'To grade', title: `${ungraded} submission${ungraded === 1 ? '' : 's'} waiting`, meta: 'Assignment submissions not graded yet', cta: 'Grade now', go: 'assignments' },
+            { kind: 'counseling', label: 'Counseling', title: `${sessions} scheduled session${sessions === 1 ? '' : 's'}`, meta: 'Update status and notes after each one', cta: 'Manage', go: 'counseling' },
+            { kind: 'facility', label: 'Facilities', title: `${bookings} active booking${bookings === 1 ? '' : 's'}`, meta: 'Rooms, labs and study pods', cta: 'View bookings', go: 'facilities' },
+            { kind: 'notice', label: 'Lost & Found', title: `${openItems} open item${openItems === 1 ? '' : 's'}`, meta: 'Lost or found items not yet claimed', cta: 'Review', go: 'notices' }
+        ];
+    };
+
+    // Latest activity: newest notices and club bulletins together, newest first
+    const buildActivityFeed = () => {
+        const clubs = db.getClubs();
+        const items = [
+            ...db.getNotices().map(n => ({ kind: 'notice', label: n.category, title: n.title, when: n.created_at, go: 'notices' })),
+            ...db.getClubPosts().map(p => {
+                const club = clubs.find(c => c.id === p.club_id);
+                return { kind: 'club', label: club ? club.name : 'Club', title: p.title, when: p.created_at, go: 'clubs' };
+            })
+        ];
+        return items.sort((a, b) => new Date(b.when) - new Date(a.when)).slice(0, 5);
+    };
+
+    const renderHomeModule = () => {
+        const isAdmin = currentUser && currentUser.role === 'admin';
+        const firstName = (currentUser.full_name || '').replace(/^(Prof\.|Dr\.)\s*/, '').split(' ')[0] || 'there';
+        const slides = buildHeroSlides(isAdmin);
+        const cards = isAdmin ? buildAdminCards() : buildForYouCards();
+        const feed = buildActivityFeed();
+        if (heroIndex >= slides.length) heroIndex = 0;
+
+        portalContent.innerHTML = `
+            <div class="home-greeting">
+                <p class="home-hello">Welcome back, ${escapeHtml(firstName)} 👋</p>
+                <h2 class="home-heading">What’s new on campus</h2>
+            </div>
+
+            ${slides.length ? `
+                <section class="hero" id="homeHero" aria-roledescription="carousel" aria-label="Campus updates">
+                    ${slides.map((sl, i) => `
+                        <div class="hero-slide ${i === heroIndex ? 'active' : ''}" data-index="${i}" aria-hidden="${i === heroIndex ? 'false' : 'true'}">
+                            <div class="hero-text">
+                                <span class="hero-tag">${homeIcon(sl.kind, 16)} ${escapeHtml(sl.tag)}</span>
+                                <h3 class="hero-title">${escapeHtml(sl.title)}</h3>
+                                <p class="hero-sub">${escapeHtml(sl.sub)}</p>
+                                <button type="button" class="hero-cta" data-go="${sl.go}">${escapeHtml(sl.cta)}</button>
+                            </div>
+                            <div class="hero-art">${heroArt(sl.kind)}</div>
+                        </div>
+                    `).join('')}
+                    ${slides.length > 1 ? `
+                        <button type="button" class="hero-nav hero-prev" id="heroPrev" aria-label="Previous update">&#8249;</button>
+                        <button type="button" class="hero-nav hero-next" id="heroNext" aria-label="Next update">&#8250;</button>
+                        <div class="hero-dots">
+                            ${slides.map((_, i) => `<button type="button" class="hero-dot ${i === heroIndex ? 'active' : ''}" data-dot="${i}" aria-label="Show update ${i + 1}"></button>`).join('')}
+                        </div>
+                    ` : ''}
+                </section>
+            ` : ''}
+
+            <div class="home-section-head">
+                <h3>${isAdmin ? `${escapeHtml(firstName)}, here’s what needs attention` : `${escapeHtml(firstName)}, you might like`}</h3>
+            </div>
+            ${cards.length ? `
+                <div class="foryou-grid">
+                    ${cards.map(c => `
+                        <div class="foryou-card">
+                            <div class="foryou-top">
+                                <span class="foryou-icon">${homeIcon(c.kind)}</span>
+                                <span class="foryou-label">${escapeHtml(c.label)}</span>
+                            </div>
+                            <h4 class="foryou-title">${escapeHtml(c.title)}</h4>
+                            <p class="foryou-meta">${escapeHtml(c.meta)}</p>
+                            <button type="button" class="foryou-cta" data-go="${c.go}">${escapeHtml(c.cta)} →</button>
+                        </div>
+                    `).join('')}
+                </div>
+            ` : `<div class="card empty-card">You’re all caught up. 🎉</div>`}
+
+            <div class="home-section-head">
+                <h3>Latest activity</h3>
+            </div>
+            <div class="activity-list">
+                ${feed.map(f => `
+                    <button type="button" class="activity-row" data-go="${f.go}">
+                        <span class="activity-icon">${homeIcon(f.kind, 18)}</span>
+                        <span class="activity-text">
+                            <span class="activity-title">${escapeHtml(f.title)}</span>
+                            <span class="activity-meta">${escapeHtml(f.label)} · ${relativeDay(f.when)}</span>
+                        </span>
+                        <span class="activity-arrow">›</span>
+                    </button>
+                `).join('') || '<p class="text-small-light">No activity yet.</p>'}
+            </div>
+        `;
+
+        // Every "go" button (banner CTA, cards, activity rows) opens its module.
+        // One listener on the whole page handles all of them (event delegation).
+        portalContent.onclick = (e) => {
+            const btn = e.target.closest('[data-go]');
+            if (btn) switchModule(btn.dataset.go);
+        };
+
+        if (slides.length > 1) setupHeroCarousel(slides.length);
+    };
+
+    // Banner controls: arrows, dots, auto-slide every 6 seconds, pause while the mouse is on it
+    const setupHeroCarousel = (count) => {
+        const hero = document.getElementById('homeHero');
+        const showSlide = (i) => {
+            heroIndex = (i + count) % count;   // wrap around: after the last comes the first
+            hero.querySelectorAll('.hero-slide').forEach((el, n) => {
+                el.classList.toggle('active', n === heroIndex);
+                el.setAttribute('aria-hidden', n === heroIndex ? 'false' : 'true');
+            });
+            hero.querySelectorAll('.hero-dot').forEach((el, n) => el.classList.toggle('active', n === heroIndex));
+        };
+        const startAuto = () => {
+            clearInterval(heroTimer);
+            heroTimer = setInterval(() => showSlide(heroIndex + 1), 6000);
+        };
+
+        document.getElementById('heroPrev').addEventListener('click', () => { showSlide(heroIndex - 1); startAuto(); });
+        document.getElementById('heroNext').addEventListener('click', () => { showSlide(heroIndex + 1); startAuto(); });
+        hero.querySelectorAll('.hero-dot').forEach(dot =>
+            dot.addEventListener('click', () => { showSlide(parseInt(dot.dataset.dot, 10)); startAuto(); }));
+        hero.addEventListener('mouseenter', () => clearInterval(heroTimer));
+        hero.addEventListener('mouseleave', startAuto);
+        startAuto();
+    };
 
     // =========================================================================
     // MODULE 1: UNIVERSITY INFORMATION & LOST/FOUND SYSTEM

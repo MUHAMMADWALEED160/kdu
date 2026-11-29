@@ -39,6 +39,11 @@ The portal features dedicated UI rendering and permissions for **Students** and 
 
 The dashboard features a responsive sidebar (it collapses to icons on desktop and slides in as a menu on phones) that switches seamlessly between all 10 systems:
 
+### Home · What’s New (first page after login)
+- **Update banner:** a Chrome Web Store–style carousel showing the latest urgent notice, the next event, a quiz you haven’t taken, the next assignment deadline and a campus screening. It changes every 6 seconds, with arrows and dots, and pauses while the mouse is on it.
+- **“You might like”:** four suggestions picked for the student (a club they haven’t joined, an event they haven’t registered for, a quiz they haven’t taken, a book that’s available). Admins see **“What needs attention”** instead: ungraded submissions, scheduled counseling sessions, active bookings and open lost & found items.
+- **Latest activity:** the newest notices and club bulletins.
+
 ### 1. University Information & Lost/Found System
 - **Campus Notices:** Official announcements with live search plus **Category** and **Priority** (`Normal`, `Important`, `Urgent`) filters and a Reset button.
 - **Lost & Found Desk:** Item listings with status badges (`Lost`, `Found`, `Claimed`), search and status filter, and a reporting form. Students can delete their own reports.

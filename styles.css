@@ -1185,3 +1185,181 @@ a {
 .qb-row-gap { margin-top: 0.5rem; }
 .qb-toolbar { display: flex; align-items: center; gap: 0.75rem; margin-top: 1rem; }
 .btn-secondary:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ==============================================================================
+   HOME: WHAT'S NEW (banner carousel, "you might like" cards, activity feed)
+   ============================================================================== */
+.home-greeting { margin-bottom: 1.25rem; }
+.home-hello { font-size: 0.9rem; color: var(--text-muted); font-weight: 500; }
+.home-heading { font-size: 1.75rem; font-weight: 800; color: var(--primary); letter-spacing: -0.01em; }
+
+/* Banner: only the .active slide is shown; the others are stacked and hidden */
+.hero {
+  position: relative;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #0F2C59 0%, #12244A 60%, #0B1C3D 100%);
+  color: #FFFFFF;
+  overflow: hidden;
+  min-height: 290px;
+  margin-bottom: 2.25rem;
+  box-shadow: var(--shadow-lg);
+}
+.hero-slide {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 2.5rem 4.75rem 3rem 4.75rem;
+  min-height: 290px;
+}
+.hero-slide.active { display: flex; animation: heroIn 0.45s ease; }
+@keyframes heroIn {
+  from { opacity: 0; transform: translateX(16px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.hero-text { flex: 1; min-width: 0; max-width: 560px; }
+.hero-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #E2B84A;
+  background: rgba(226, 184, 74, 0.12);
+  border: 1px solid rgba(226, 184, 74, 0.35);
+  padding: 0.3rem 0.7rem;
+  border-radius: var(--radius-full);
+  margin-bottom: 1rem;
+}
+.hero-title { font-size: 2rem; font-weight: 800; line-height: 1.15; margin-bottom: 0.6rem; }
+.hero-sub { font-size: 1rem; color: #C9D4E5; line-height: 1.5; margin-bottom: 1.5rem; }
+.hero-cta {
+  padding: 0.7rem 1.5rem;
+  border: 1.5px solid #FFFFFF;
+  border-radius: var(--radius-full);
+  color: #FFFFFF;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.hero-cta:hover { background: #FFFFFF; color: var(--primary); }
+.hero-art { flex: 0 0 360px; display: flex; justify-content: center; }
+.hero-art-svg { width: 360px; height: 260px; }
+
+.hero-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #FFFFFF;
+  font-size: 1.6rem;
+  line-height: 1;
+}
+.hero-nav:hover { background: rgba(255, 255, 255, 0.25); }
+.hero-prev { left: 0.75rem; }
+.hero-next { right: 0.75rem; }
+.hero-dots { position: absolute; bottom: 1rem; left: 50%; transform: translateX(-50%); display: flex; gap: 0.5rem; }
+.hero-dot { width: 8px; height: 8px; border-radius: var(--radius-full); background: rgba(255, 255, 255, 0.35); }
+.hero-dot.active { width: 24px; background: #E2B84A; }
+
+/* Section headings like "Muhammad, you might like" */
+.home-section-head { margin-bottom: 1rem; }
+.home-section-head h3 { font-size: 1.35rem; font-weight: 800; color: var(--text-main); }
+
+/* "You might like" cards */
+.foryou-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 1.25rem;
+  margin-bottom: 2.25rem;
+}
+.foryou-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+.foryou-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
+.foryou-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.4rem; }
+.foryou-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--primary-light);
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.foryou-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #7A5C0F;
+  background: #FDF6E3;
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-full);
+}
+.foryou-title { font-size: 1rem; font-weight: 700; color: var(--primary); line-height: 1.3; }
+.foryou-meta { font-size: 0.8rem; color: var(--text-muted); flex: 1; }
+.foryou-cta { align-self: flex-start; margin-top: 0.5rem; font-size: 0.85rem; font-weight: 600; color: var(--primary); }
+.foryou-cta:hover { text-decoration: underline; }
+
+/* Latest activity feed */
+.activity-list {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  margin-bottom: 2rem;
+}
+.activity-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.9rem 1.25rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.activity-row:last-child { border-bottom: none; }
+.activity-row:hover { background: var(--bg-surface-alt); }
+.activity-icon {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: var(--primary-light);
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.activity-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.activity-title { font-weight: 600; color: var(--text-main); font-size: 0.9rem; }
+.activity-meta { font-size: 0.75rem; color: var(--text-muted); }
+.activity-arrow { font-size: 1.4rem; color: var(--text-light); }
+
+/* Phones: the banner stacks and the art is hidden */
+@media (max-width: 900px) {
+  .hero-art { display: none; }
+  .hero-slide { padding: 2rem 4.25rem 3rem; }
+  .hero-title { font-size: 1.5rem; }
+}
+@media (max-width: 520px) {
+  .hero-nav { display: none; }
+  .hero-slide { padding: 1.75rem 1.5rem 3rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-slide.active { animation: none; }
+}
