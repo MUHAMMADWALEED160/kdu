@@ -1363,3 +1363,337 @@ a {
 @media (prefers-reduced-motion: reduce) {
   .hero-slide.active { animation: none; }
 }
+
+/* ==============================================================================
+   THEME: KDU ROYAL GLASS
+   KDU portal ka royal blue, rangeen icon tiles aur glass (mirror) effect.
+   Layout wahi hai; yeh block sirf rang, glass aur chamak badalta hai.
+   ============================================================================== */
+:root {
+  --primary: #0B4DA2;            /* KDU Royal Blue */
+  --primary-hover: #093F87;
+  --primary-light: #E8F0FC;
+  --primary-focus: rgba(11, 77, 162, 0.18);
+  --bg-app: #EEF3FB;
+
+  --kdu-deep: #063A85;
+  --kdu-sky: #2FA8CC;            /* teal, like "Lecture Timetable" */
+  --kdu-pink: #F2607B;           /* like "Smart Alarm" */
+  --kdu-violet: #8B6CF0;         /* like "Loan books" */
+  --kdu-gold: #FFB703;           /* like the credits bar */
+
+  --glass-bg: rgba(255, 255, 255, 0.68);
+  --glass-strong: rgba(255, 255, 255, 0.82);
+  --glass-border: rgba(255, 255, 255, 0.85);
+  --glass-shadow: 0 8px 30px rgba(11, 77, 162, 0.10);
+  --glass-blur: blur(16px) saturate(160%);
+}
+
+/* Soft coloured light behind everything, so the glass has something to reflect */
+body {
+  background:
+    radial-gradient(900px 520px at 8% -8%, rgba(47, 168, 204, 0.20), transparent 60%),
+    radial-gradient(800px 480px at 100% 4%, rgba(139, 108, 240, 0.16), transparent 60%),
+    radial-gradient(760px 460px at 55% 108%, rgba(242, 96, 123, 0.12), transparent 60%),
+    var(--bg-app);
+  background-attachment: fixed;
+}
+
+/* ---------- Top bar: royal blue with a glossy top half ---------- */
+.portal-navbar {
+  background: linear-gradient(90deg, var(--kdu-deep) 0%, #0B4DA2 55%, #1565C0 100%);
+  border-bottom: none;
+  box-shadow: 0 6px 24px rgba(6, 58, 133, 0.28);
+}
+.portal-navbar::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 50% 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+.nav-container { position: relative; z-index: 1; }
+.brand-title-group h1 { color: #FFFFFF; }
+.brand-title-group p { color: rgba(255, 255, 255, 0.75); }
+.sidebar-toggle-btn {
+  color: #FFFFFF;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+.sidebar-toggle-btn:hover { background: rgba(255, 255, 255, 0.24); }
+
+/* Crest shaped like a small shield, as on the KDU logo */
+.brand-crest {
+  background: linear-gradient(160deg, #FFFFFF 0%, #DCE8FA 100%);
+  color: var(--primary);
+  border: 2px solid var(--kdu-gold);
+  border-radius: 10px 10px 50% 50% / 10px 10px 42% 42%;
+  font-size: 0.85rem;
+  letter-spacing: -0.02em;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+.brand-crest-lg { width: 56px; height: 60px; font-size: 1.05rem; }
+
+.user-badge {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.user-badge-avatar {
+  background: linear-gradient(135deg, var(--kdu-pink), var(--kdu-violet));
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.6);
+}
+.user-badge-name { color: #FFFFFF; }
+.user-badge-meta { color: rgba(255, 255, 255, 0.75); }
+
+.btn-logout {
+  color: #FFFFFF;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: var(--radius-full);
+}
+.btn-logout:hover { background: #FFFFFF; color: var(--status-danger); border-color: #FFFFFF; }
+
+/* ---------- Sidebar: frosted glass with coloured icon tiles ---------- */
+.portal-sidebar {
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border-right: 1px solid var(--glass-border);
+  box-shadow: 4px 0 24px rgba(11, 77, 162, 0.06);
+}
+.sidebar-nav-header { color: var(--primary); opacity: 0.7; }
+.sidebar-nav-item button {
+  position: relative;
+  overflow: hidden;
+  padding: 0.45rem 0.65rem;
+  color: #3B4A63;
+  border-radius: 12px;
+}
+/* Each icon sits in its own soft tile (like the QuickLink circles) */
+.sidebar-nav-item button svg {
+  width: 34px;
+  height: 34px;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--tile-bg, #E8F0FC);
+  color: var(--tile-fg, var(--primary));
+  transition: transform var(--transition-fast), background var(--transition-fast);
+}
+.sidebar-nav-item:nth-child(1)  { --tile-bg: #E3EDFC; --tile-fg: #0B4DA2; }
+.sidebar-nav-item:nth-child(2)  { --tile-bg: #FDE6EB; --tile-fg: #E14B6A; }
+.sidebar-nav-item:nth-child(3)  { --tile-bg: #EEE9FE; --tile-fg: #7653E8; }
+.sidebar-nav-item:nth-child(4)  { --tile-bg: #E0F4F9; --tile-fg: #1C8FB2; }
+.sidebar-nav-item:nth-child(5)  { --tile-bg: #FFF3D6; --tile-fg: #C98A00; }
+.sidebar-nav-item:nth-child(6)  { --tile-bg: #E3F7EE; --tile-fg: #129768; }
+.sidebar-nav-item:nth-child(7)  { --tile-bg: #FFEBDD; --tile-fg: #E0661B; }
+.sidebar-nav-item:nth-child(8)  { --tile-bg: #E6E9FD; --tile-fg: #4652D6; }
+.sidebar-nav-item:nth-child(9)  { --tile-bg: #DDF5F6; --tile-fg: #138A93; }
+.sidebar-nav-item:nth-child(10) { --tile-bg: #FCE5F3; --tile-fg: #C2418F; }
+.sidebar-nav-item:nth-child(11) { --tile-bg: #E5F5E3; --tile-fg: #3D8F2F; }
+
+.sidebar-nav-item button:hover {
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--primary);
+  box-shadow: 0 4px 14px rgba(11, 77, 162, 0.08);
+}
+.sidebar-nav-item button:hover svg { transform: scale(1.06); }
+.sidebar-nav-item button.active {
+  background: linear-gradient(120deg, var(--primary) 0%, #1976D2 100%);
+  color: #FFFFFF;
+  border-left: none;
+  box-shadow: 0 8px 20px rgba(11, 77, 162, 0.3);
+}
+.sidebar-nav-item button.active svg { background: rgba(255, 255, 255, 0.2); color: #FFFFFF; }
+.sidebar-footer { border-top-color: rgba(11, 77, 162, 0.08); }
+
+/* ---------- Mirror sheen: a light streak that slides across on hover ---------- */
+.card::after,
+.foryou-card::after,
+.sidebar-nav-item button::after,
+.btn-primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.55) 48%, transparent 66%);
+  transform: translateX(-130%);
+  transition: transform 0.85s ease;
+  pointer-events: none;
+}
+.card:hover::after,
+.foryou-card:hover::after,
+.sidebar-nav-item button:hover::after,
+.btn-primary:hover::after { transform: translateX(130%); }
+
+/* ---------- Page header: glass strip with a gradient icon tile ---------- */
+.module-header {
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  border-radius: 18px;
+  padding: 1.1rem 1.35rem;
+  box-shadow: var(--glass-shadow), inset 0 1px 0 #FFFFFF;
+}
+.module-title-group h2 { color: var(--kdu-deep); }
+.module-title-group h2 svg {
+  width: 40px;
+  height: 40px;
+  padding: 9px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--primary), var(--kdu-sky));
+  color: #FFFFFF;
+  box-shadow: 0 6px 14px rgba(11, 77, 162, 0.3);
+}
+
+/* ---------- Cards & panels: glass ---------- */
+.card,
+.foryou-card,
+.activity-list,
+.table-responsive,
+.empty-card {
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 #FFFFFF;
+}
+.card, .foryou-card { position: relative; overflow: hidden; border-radius: 18px; }
+.card:hover {
+  transform: translateY(-3px);
+  border-color: #FFFFFF;
+  box-shadow: 0 14px 36px rgba(11, 77, 162, 0.16), inset 0 1px 0 #FFFFFF;
+}
+.card-title { color: var(--kdu-deep); }
+.data-table th { background: rgba(11, 77, 162, 0.06); color: var(--kdu-deep); }
+.data-table tbody tr:hover { background: rgba(255, 255, 255, 0.7); }
+
+/* ---------- Buttons: glossy pills ---------- */
+.btn-primary {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, var(--primary) 0%, #1976D2 100%);
+  border-radius: var(--radius-full);
+  box-shadow: 0 6px 16px rgba(11, 77, 162, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+.btn-primary:hover {
+  background: linear-gradient(135deg, var(--primary-hover) 0%, #1565C0 100%);
+  transform: translateY(-1px);
+}
+.btn-secondary,
+.btn-danger-outline {
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.filter-tab-btn { border-radius: var(--radius-full); }
+.filter-tab-btn.active {
+  background: linear-gradient(135deg, var(--primary), #1976D2);
+  color: #FFFFFF;
+  border-color: transparent;
+}
+.form-control { background: rgba(255, 255, 255, 0.85); border-radius: 10px; }
+.form-control:focus { background: #FFFFFF; }
+
+/* ---------- Home ---------- */
+.home-heading {
+  background: linear-gradient(90deg, var(--kdu-deep), #1976D2 60%, var(--kdu-sky));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.hero {
+  background:
+    radial-gradient(420px 260px at 88% 20%, rgba(47, 168, 204, 0.45), transparent 70%),
+    radial-gradient(380px 240px at 10% 110%, rgba(139, 108, 240, 0.40), transparent 70%),
+    linear-gradient(135deg, var(--kdu-deep) 0%, #0B4DA2 55%, #1565C0 100%);
+  box-shadow: 0 18px 40px rgba(6, 58, 133, 0.3);
+}
+/* Glass reflection on the upper half of the banner */
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 55% 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0));
+  pointer-events: none;
+  z-index: 0;
+}
+.hero-slide { position: relative; z-index: 1; }
+.hero-tag { color: #FFD166; background: rgba(255, 183, 3, 0.15); border-color: rgba(255, 209, 102, 0.45); }
+.hero-sub { color: #D6E4F7; }
+.hero-cta {
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.hero-nav {
+  z-index: 2;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.hero-dots { z-index: 2; }
+.hero-dot.active { background: var(--kdu-gold); }
+
+/* "You might like" icons get the portal's tile colours: pink, violet, teal, gold */
+.foryou-icon {
+  color: #FFFFFF;
+  border-radius: 14px;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  background: linear-gradient(135deg, #F98DA0, var(--kdu-pink));
+}
+.foryou-card:nth-child(4n+2) .foryou-icon { background: linear-gradient(135deg, #B09BFA, var(--kdu-violet)); }
+.foryou-card:nth-child(4n+3) .foryou-icon { background: linear-gradient(135deg, #67CDE6, var(--kdu-sky)); }
+.foryou-card:nth-child(4n+4) .foryou-icon { background: linear-gradient(135deg, #FFD166, #F4A100); }
+.foryou-card:hover { transform: translateY(-4px); box-shadow: 0 14px 36px rgba(11, 77, 162, 0.16); }
+.foryou-label { color: var(--primary); background: rgba(11, 77, 162, 0.08); }
+.foryou-title { color: var(--kdu-deep); }
+
+.activity-row:hover { background: rgba(255, 255, 255, 0.75); }
+.activity-icon { background: linear-gradient(135deg, var(--primary), var(--kdu-sky)); color: #FFFFFF; }
+
+/* ---------- Login page: blue background, glass card ---------- */
+.auth-wrapper {
+  background:
+    radial-gradient(600px 380px at 15% 15%, rgba(47, 168, 204, 0.45), transparent 70%),
+    radial-gradient(560px 360px at 90% 85%, rgba(139, 108, 240, 0.40), transparent 70%),
+    linear-gradient(135deg, var(--kdu-deep) 0%, #0B4DA2 55%, #1565C0 100%);
+}
+.auth-card {
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(20px) saturate(170%);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 22px;
+  box-shadow: 0 30px 60px rgba(3, 25, 64, 0.35), inset 0 1px 0 #FFFFFF;
+}
+.auth-header { background: transparent; border-bottom-color: rgba(11, 77, 162, 0.08); }
+.auth-header h2 { color: var(--kdu-deep); }
+.auth-nav-tabs { background: rgba(11, 77, 162, 0.05); }
+.auth-tab-btn.active { background: rgba(255, 255, 255, 0.8); }
+.btn-demo-pill { border-radius: var(--radius-full); background: rgba(255, 255, 255, 0.7); }
+
+/* ---------- Pop-ups & toasts: glass ---------- */
+.modal-backdrop { background: rgba(6, 30, 70, 0.45); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.modal-content {
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 20px;
+}
+.modal-footer { background: rgba(11, 77, 162, 0.04); }
+.toast {
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-radius: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card::after, .foryou-card::after, .sidebar-nav-item button::after, .btn-primary::after { display: none; }
+  .card:hover, .foryou-card:hover, .btn-primary:hover { transform: none; }
+}
