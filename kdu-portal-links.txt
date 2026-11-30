@@ -1,70 +1,21 @@
-==============================================================
- KDU Global | Unified Student & Admin Portal
-==============================================================
+KDU Global | Unified Student & Admin Portal
 
-LIVE LINKS
+LINKS
   GitHub Pages : https://muhammadwaleed160.github.io/kdu/
-  AWS (Nginx)  : http://13.211.143.206
+  AWS server   : http://13.211.143.206
   Cloudflare   : https://tube-future-rfc-console.trycloudflare.com/
-                 (temporary tunnel: this link changes every time the tunnel restarts)
 
-DEMO LOGINS
-  Admin   -> Email: admin@kduniv.ac.kr     Password: admin123
-  Student -> Email: student@kduniv.ac.kr   Password: password123
-  Counselor -> Email: counselor@kduniv.ac.kr Password: counsel123
-               (also marcus@kduniv.ac.kr and subin@kduniv.ac.kr, same password)
-  Tip: on the Sign In page, the "Student Demo", "Admin Demo" and
-       "Counselor Demo" buttons log in with one click.
+LOGINS
+  Admin   : admin@kduniv.ac.kr   / admin123
+  Student : student@kduniv.ac.kr / password123
 
-COUNSELING FLOW
-  Student requests -> Admin approves -> Counselor confirms -> Counselor marks Completed
+MAKE AN UPDATE LIVE
+  1. Upload the changed files to GitHub (index.html last).
+  2. In MobaXterm, run:
 
-
-==============================================================
- HOW I PUBLISH AN UPDATE TO THE SERVER
-==============================================================
-
- My laptop  --git push-->  GitHub  --git pull-->  AWS Ubuntu server  -->  Nginx serves the site
-
---------------------------------------------------------------
- STEP 1: On my laptop (send the changed code to GitHub)
---------------------------------------------------------------
-  git add .
-      Stage every changed file for the next commit.
-
-  git commit -m "Update"
-      Save a snapshot of the changes with a short message.
-
-  git push
-      Upload that commit to GitHub.
-      GitHub Pages updates by itself in about 1-2 minutes.
-
---------------------------------------------------------------
- STEP 2: On the AWS server (connected with MobaXterm / SSH)
---------------------------------------------------------------
-  cd ~/kdu
-      Go to my copy of the GitHub repository on the server.
-
-  git pull
-      Download the latest commit from GitHub.
-
-  git log --oneline -1
-      Check that the server now has the newest commit
-      (it must match the latest commit shown on GitHub).
-
-  sudo cp index.html styles.css app.js db.js /var/www/html/
-      Copy the website files into Nginx's web folder.
-      sudo is needed because /var/www/html belongs to root.
-
---------------------------------------------------------------
- STEP 3: Check it is live
---------------------------------------------------------------
-  grep -c "ROYAL GLASS" /var/www/html/styles.css
-      Prints 1 if the newest stylesheet is on the server.
-
-  Open http://13.211.143.206 and press Ctrl+Shift+R
-      Hard refresh, so the browser loads the new files
-      instead of its cached copy.
-
-Note: Nginx does not need a restart. It is a static site,
-so Nginx serves the new files as soon as they are copied.
+cd ~/kdu
+git pull
+git checkout -- .
+git log --oneline -1
+sudo cp index.html app.js db.js styles.css /var/www/html/
+grep -c "counseling" /var/www/html/index.html
