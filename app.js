@@ -184,6 +184,12 @@ document.addEventListener('DOMContentLoaded', () => {
         loginForm.dispatchEvent(new Event('submit'));
     });
 
+    document.getElementById('btnQuickCounselor').addEventListener('click', () => {
+        document.getElementById('loginEmail').value = 'counselor@kduniv.ac.kr';
+        document.getElementById('loginPassword').value = 'counsel123';
+        loginForm.dispatchEvent(new Event('submit'));
+    });
+
     // Handle Login Submit
     loginForm.addEventListener('submit', (e) => {
         e.preventDefault();
@@ -262,15 +268,21 @@ document.addEventListener('DOMContentLoaded', () => {
         const initials = user.full_name ? user.full_name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() : 'KD';
         navUserAvatar.textContent = initials;
         navUserName.textContent = user.full_name;
-        navUserID.textContent = user.role === 'admin'
-            ? `Staff: ${user.student_id}`
-            : `ID: ${user.student_id} · ${user.semester}`;
+        navUserID.textContent = user.role === 'student'
+            ? `ID: ${user.student_id} · ${user.semester}`
+            : `Staff: ${user.student_id}`;
 
         navUserRolePill.className = `role-pill ${user.role}`;
-        navUserRolePill.textContent = user.role === 'admin' ? 'FACULTY / ADMIN' : 'STUDENT';
+        navUserRolePill.textContent = { admin: 'FACULTY / ADMIN', counselor: 'COUNSELOR' }[user.role] || 'STUDENT';
+
+        // Counselors only use the Counseling module, so the other tabs are hidden for them
+        const isCounselor = user.role === 'counselor';
+        document.querySelectorAll('.sidebar-nav-btn').forEach(btn => {
+            btn.parentElement.classList.toggle('hidden', isCounselor && btn.dataset.module !== 'counseling');
+        });
 
         // Load active module
-        switchModule(activeModule);
+        switchModule(isCounselor ? 'counseling' : activeModule);
     };
 
     // Sidebar Collapsing
@@ -289,6 +301,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     const switchModule = (modName) => {
+        if (currentUser && currentUser.role === 'counselor') modName = 'counseling';
         clearInterval(heroTimer); // stop the Home banner's auto-slide when leaving Home
         heroTimer = null;
         portalContent.onclick = null; // remove the Home page's click handler
@@ -334,7 +347,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     // "No records" row for empty tables.
-    // (Date helpers localDateStr() and daysFromToday() come from db.js, which loads first.)
+    // (Date helpers localDateStr(), daysFromToday(), weekdayOf() and nextWorkingDay() come from db.js, which loads first.)
     const emptyTableRow = (colspan, text) =>
         `<tr><td colspan="${colspan}" class="table-empty">${text}</td></tr>`;
 
@@ -506,12 +519,12 @@ document.addEventListener('DOMContentLoaded', () => {
     // Admin version of the cards: what needs attention, with counts
     const buildAdminCards = () => {
         const ungraded = db.getSubmissions().filter(s => s.status !== 'Graded').length;
-        const sessions = db.getAppointments().filter(a => a.status === 'Scheduled').length;
+        const sessions = db.getAppointments().filter(a => a.status === 'Pending').length;
         const bookings = db.getBookings().filter(b => b.status !== 'Cancelled').length;
         const openItems = db.getLostFound().filter(i => i.status !== 'Claimed').length;
         return [
             { kind: 'assignment', label: 'To grade', title: `${ungraded} submission${ungraded === 1 ? '' : 's'} waiting`, meta: 'Assignment submissions not graded yet', cta: 'Grade now', go: 'assignments' },
-            { kind: 'counseling', label: 'Counseling', title: `${sessions} scheduled session${sessions === 1 ? '' : 's'}`, meta: 'Update status and notes after each one', cta: 'Manage', go: 'counseling' },
+            { kind: 'counseling', label: 'Counseling', title: `${sessions} request${sessions === 1 ? '' : 's'} to approve`, meta: 'Approved requests go to the counselor to confirm', cta: 'Review', go: 'counseling' },
             { kind: 'facility', label: 'Facilities', title: `${bookings} active booking${bookings === 1 ? '' : 's'}`, meta: 'Rooms, labs and study pods', cta: 'View bookings', go: 'facilities' },
             { kind: 'notice', label: 'Lost & Found', title: `${openItems} open item${openItems === 1 ? '' : 's'}`, meta: 'Lost or found items not yet claimed', cta: 'Review', go: 'notices' }
         ];
@@ -2966,37 +2979,106 @@ document.addEventListener('DOMContentLoaded', () => {
     // =========================================================================
     // MODULE 10: STUDENT COUNSELING APPOINTMENT SYSTEM
     // =========================================================================
+    // Status label, badge colour, how many of the 3 steps are done,
+    // and which step (if any) stopped the request
+    const APT_STATUS = {
+        Pending:   { label: 'Pending admin approval', badge: 'badge-important', done: 1, stop: -1 },
+        Approved:  { label: 'Awaiting counselor',     badge: 'badge-academic',  done: 2, stop: -1 },
+        Confirmed: { label: 'Confirmed',              badge: 'badge-success',   done: 3, stop: -1 },
+        Completed: { label: 'Completed',              badge: 'badge-neutral',   done: 3, stop: -1 },
+        Rejected:  { label: 'Rejected by admin',      badge: 'badge-danger',    done: 1, stop: 1 },
+        Declined:  { label: 'Declined by counselor',  badge: 'badge-danger',    done: 2, stop: 2 },
+        Cancelled: { label: 'Cancelled',              badge: 'badge-danger',    done: 1, stop: -1 }
+    };
+
+    // Three dots under the status: Requested -> Admin approved -> Counselor confirmed
+    const aptStepsHtml = (a) => {
+        const info = APT_STATUS[a.status] || APT_STATUS.Pending;
+        const names = ['Requested', 'Admin approved', 'Counselor confirmed'];
+        return `<div class="apt-steps">${names.map((n, i) => {
+            const cls = i === info.stop ? 'stop' : (i < info.done ? 'done' : '');
+            return `<span class="apt-step ${cls}" title="${n}"></span>`;
+        }).join('<span class="apt-step-line"></span>')}</div>`;
+    };
+
+    // Buttons in the Action column, different for each role
+    const aptActionsHtml = (a, role) => {
+        const btn = (label, action, cls = 'btn-secondary') =>
+            `<button class="${cls} btn-xs" onclick="window.openAppointmentAction('${a.id}', '${action}')">${label}</button>`;
+        const today = localDateStr();
+
+        if (role === 'admin') {
+            if (a.status === 'Pending') return btn('Approve', 'approve', 'btn-primary') + btn('Reject', 'reject');
+            if (a.status === 'Approved' || a.status === 'Confirmed') return btn('Cancel', 'cancel');
+        } else if (role === 'counselor') {
+            if (a.status === 'Approved') return btn('Confirm', 'confirm', 'btn-primary') + btn('Decline', 'decline');
+            if (a.status === 'Confirmed') {
+                return a.date <= today ? btn('Mark Completed', 'complete', 'btn-primary') : '<span class="text-small-light">Upcoming</span>';
+            }
+        } else if (['Pending', 'Approved', 'Confirmed'].includes(a.status) && a.date >= today) {
+            return `<button class="btn-secondary btn-xs text-danger" onclick="window.cancelAppointment('${a.id}')">Cancel</button>`;
+        }
+        return '<span class="text-small-light">&mdash;</span>';
+    };
+
     const renderCounselingModule = () => {
-        const isAdmin = currentUser && currentUser.role === 'admin';
-        const counselors = db.getCounselors();
-        const appointments = db.getAppointments(isAdmin ? null : currentUser.id);
+        const role = currentUser.role;
+        const isAdmin = role === 'admin';
+        const isCounselor = role === 'counselor';
+        const allCounselors = db.getCounselors();
+        const counselors = isCounselor ? allCounselors.filter(c => c.id === currentUser.counselor_id) : allCounselors;
+
+        let appointments = db.getAppointments();
+        if (isCounselor) appointments = appointments.filter(a => a.counselor_id === currentUser.counselor_id);
+        else if (!isAdmin) appointments = appointments.filter(a => a.user_id === currentUser.id);
+
+        // What this person needs to act on
+        const waiting = isAdmin
+            ? appointments.filter(a => a.status === 'Pending').length
+            : appointments.filter(a => a.status === 'Approved').length;
+        const waitingBox = (isAdmin || isCounselor) ? `
+            <div class="apt-waiting ${waiting ? 'has-items' : ''}">
+                <strong>${waiting}</strong>
+                ${isAdmin
+                    ? `request${waiting === 1 ? '' : 's'} waiting for your approval. Approved requests go to the counselor to confirm.`
+                    : `admin-approved request${waiting === 1 ? '' : 's'} waiting for your confirmation.`}
+            </div>` : `
+            <div class="apt-waiting">
+                How it works: you send a request &rarr; the admin approves it &rarr; the counselor confirms it. Track each step below.
+            </div>`;
+
+        const showStudent = isAdmin || isCounselor;
 
         portalContent.innerHTML = `
             <div class="module-header">
                 <div class="module-title-group">
                     <h2>
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>
-                        Student Counseling Appointment System
+                        ${isCounselor ? 'My Counseling Sessions' : 'Student Counseling Appointment System'}
                     </h2>
-                    <p>Confidential psychological counseling, career roadmap advising, and cross-cultural transition support.</p>
+                    <p>${isCounselor
+                        ? 'Confirm the requests the admin approved for you, and close sessions after they happen.'
+                        : 'Confidential psychological counseling, career roadmap advising, and cross-cultural transition support.'}</p>
                 </div>
+                ${role === 'student' ? `
                 <div class="module-actions">
                     <button class="btn-primary" id="btnBookCounselingNow">+ Request Counseling Session</button>
-                </div>
+                </div>` : ''}
             </div>
 
-            ${getAdminControlHeader('Counseling Staff & Appointment Administration')}
+            ${getAdminControlHeader('Counseling Requests: Approve, then the counselor confirms')}
+            ${waitingBox}
 
-            <h3 class="section-heading">Campus Counseling Specialists</h3>
+            <h3 class="section-heading">${isCounselor ? 'My Profile' : 'Campus Counseling Specialists'}</h3>
             <div class="card-grid">
                 ${counselors.map(cns => `
                     <div class="card">
                         <div class="card-top">
                             <span class="badge badge-scholarship">Certified Specialist</span>
-                            <span style="font-size:0.75rem; color:var(--text-muted);">${escapeHtml(cns.available_days)}</span>
+                            <span class="text-small-light">${escapeHtml(cns.available_days)}</span>
                         </div>
                         <h3 class="card-title">${escapeHtml(cns.name)}</h3>
-                        <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:0.75rem;">${escapeHtml(cns.title)}</p>
+                        <p class="card-desc">${escapeHtml(cns.title)}</p>
                         <div class="card-meta-list">
                             <div class="card-meta-item">
                                 <strong>Specialization:</strong> <span>${escapeHtml(cns.specialization)}</span>
@@ -3005,64 +3087,58 @@ document.addEventListener('DOMContentLoaded', () => {
                                 <strong>Office:</strong> <span>${escapeHtml(cns.office)}</span>
                             </div>
                         </div>
+                        ${role === 'student' ? `
                         <div class="card-footer">
-                            <button class="btn-primary" onclick="window.openBookCounselingModal('${cns.id}')">Book Appointment</button>
-                        </div>
+                            <button class="btn-primary" onclick="window.openBookCounselingModal('${cns.id}')">Request Appointment</button>
+                        </div>` : ''}
                     </div>
                 `).join('')}
             </div>
 
-            <!-- Appointments History Table -->
             <div class="section-block">
                 <h3 class="section-heading">
-                    ${isAdmin ? 'All University Counseling Consultations' : 'My Counseling Appointments History'}
+                    ${isAdmin ? 'All Counseling Requests' : (isCounselor ? 'Sessions Assigned to Me' : 'My Counseling Requests')}
                 </h3>
                 <div class="table-responsive">
                     <table class="data-table">
                         <thead>
                             <tr>
-                                <th>Specialist</th>
-                                ${isAdmin ? '<th>Student</th>' : ''}
+                                ${isCounselor ? '' : '<th>Specialist</th>'}
+                                ${showStudent ? '<th>Student</th>' : ''}
                                 <th>Date & Time Slot</th>
                                 <th>Session Mode</th>
                                 <th>Status</th>
-                                <th>Counselor Confidential Notes</th>
+                                <th>Latest Update</th>
                                 <th>Action</th>
                             </tr>
                         </thead>
                         <tbody>
-                            ${appointments.length ? appointments.map(a => `
+                            ${appointments.length ? appointments.map(a => {
+                                const info = APT_STATUS[a.status] || APT_STATUS.Pending;
+                                return `
                                 <tr>
-                                    <td><strong>${escapeHtml(a.counselor_name)}</strong></td>
-                                    ${isAdmin ? `<td>${escapeHtml(a.student_name)}</td>` : ''}
+                                    ${isCounselor ? '' : `<td><strong>${escapeHtml(a.counselor_name)}</strong></td>`}
+                                    ${showStudent ? `<td>${escapeHtml(a.student_name)}<br><small class="text-small-light">${escapeHtml(a.reason)}</small></td>` : ''}
                                     <td>${a.date} &bull; ${a.time_slot}</td>
                                     <td><span class="badge badge-neutral">${escapeHtml(a.session_type)}</span></td>
-                                    <td><span class="badge ${a.status === 'Scheduled' ? 'badge-academic' : (a.status === 'Completed' ? 'badge-success' : 'badge-danger')}">${a.status}</span></td>
-                                    <td><small style="color:var(--text-muted);">${escapeHtml(a.notes || 'In review')}</small></td>
-                                    <td>
-                                        ${isAdmin ? `
-                                            <button class="btn-secondary" style="font-size:0.75rem;" onclick="window.openUpdateAppointmentModal('${a.id}')">Manage Session</button>
-                                        ` : `
-                                            ${a.status === 'Scheduled' ? `
-                                                <button class="btn-secondary" style="font-size:0.75rem; color:var(--status-danger);" onclick="window.cancelAppointment('${a.id}')">Cancel</button>
-                                            ` : '<span>Finished</span>'}
-                                        `}
-                                    </td>
-                                </tr>
-                            `).join('') : emptyTableRow(isAdmin ? 7 : 6, 'No counseling appointments recorded.')}
+                                    <td><span class="badge ${info.badge}">${info.label}</span>${aptStepsHtml(a)}</td>
+                                    <td><small class="text-small-light">${escapeHtml(a.notes || '')}</small></td>
+                                    <td><div class="apt-actions">${aptActionsHtml(a, role)}</div></td>
+                                </tr>`;
+                            }).join('') : emptyTableRow(5 + (isCounselor ? 0 : 1) + (showStudent ? 1 : 0), 'No counseling appointments recorded.')}
                         </tbody>
                     </table>
                 </div>
             </div>
         `;
 
-        document.getElementById('btnBookCounselingNow').addEventListener('click', () => {
-            window.openBookCounselingModal();
-        });
+        const btnBook = document.getElementById('btnBookCounselingNow');
+        if (btnBook) btnBook.addEventListener('click', () => window.openBookCounselingModal());
     };
 
     window.openBookCounselingModal = (presetCounselorId = null) => {
         const counselors = db.getCounselors();
+        const first = counselors.find(c => c.id === presetCounselorId) || counselors[0];
 
         const body = `
             <form>
@@ -3070,7 +3146,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <label>Select Counselor / Advisor <span class="required">*</span></label>
                     <select id="cnsSelect" class="form-control" required>
                         ${counselors.map(c => `
-                            <option value="${c.id}" ${presetCounselorId === c.id ? 'selected' : ''}>
+                            <option value="${c.id}" ${first.id === c.id ? 'selected' : ''}>
                                 ${escapeHtml(c.name)} (${escapeHtml(c.available_days)})
                             </option>
                         `).join('')}
@@ -3079,7 +3155,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div class="form-row">
                     <div class="form-group">
                         <label>Preferred Date <span class="required">*</span></label>
-                        <input type="date" id="cnsDate" class="form-control" value="${daysFromToday(1)}" min="${localDateStr()}" required>
+                        <input type="date" id="cnsDate" class="form-control" value="${nextWorkingDay(first.available_days)}" min="${localDateStr()}" required>
+                        <small class="text-small-light" id="cnsDaysHint">Available: ${escapeHtml(first.available_days)}</small>
                     </div>
                     <div class="form-group">
                         <label>Time Slot <span class="required">*</span></label>
@@ -3094,22 +3171,38 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>
                 <div class="form-group">
                     <label>Session Format <span class="required">*</span></label>
-                    <select id="cnsFormat" class="form-control">
-                        <option value="In-Person (Counseling Office)">In-Person (Student Wellness Center Room 104)</option>
-                        <option value="Online Video Call (Zoom)">Online Video Call (Confidential Zoom Link)</option>
-                    </select>
+                    <select id="cnsFormat" class="form-control"></select>
                 </div>
                 <div class="form-group">
                     <label>Primary Topic of Consultation <span class="required">*</span></label>
                     <textarea id="cnsReason" class="form-control" rows="3" placeholder="Briefly describe what you would like to discuss..." required></textarea>
                 </div>
+                <p class="text-small-light">Your request goes to the admin for approval, then to the counselor to confirm.</p>
             </form>
         `;
 
         openModal('Request Counseling Appointment', body, `
             <button class="btn-secondary" onclick="closeModal()">Cancel</button>
-            <button class="btn-primary" id="btnSubmitAppointment">Confirm Appointment</button>
+            <button class="btn-primary" id="btnSubmitAppointment">Send Request</button>
         `);
+
+        // When the counselor changes: show their days and office, and move
+        // the date to their next working day if the current one does not fit
+        const cnsSelect = document.getElementById('cnsSelect');
+        const fillCounselorDetails = () => {
+            const c = counselors.find(x => x.id === cnsSelect.value);
+            const dateInput = document.getElementById('cnsDate');
+            document.getElementById('cnsDaysHint').textContent = 'Available: ' + c.available_days;
+            if (!c.available_days.includes(weekdayOf(dateInput.value))) {
+                dateInput.value = nextWorkingDay(c.available_days);
+            }
+            document.getElementById('cnsFormat').innerHTML = `
+                <option value="In-Person (${escapeHtml(c.office)})">In-Person (${escapeHtml(c.office)})</option>
+                <option value="Online Video Call (Zoom)">Online Video Call (Confidential Zoom Link)</option>
+            `;
+        };
+        cnsSelect.addEventListener('change', fillCounselorDetails);
+        fillCounselorDetails();
 
         document.getElementById('btnSubmitAppointment').addEventListener('click', () => {
             const counselorId = document.getElementById('cnsSelect').value;
@@ -3126,7 +3219,7 @@ document.addEventListener('DOMContentLoaded', () => {
             try {
                 db.createAppointment({ counselorId, user: currentUser, date, timeSlot, sessionType, reason });
                 closeModal();
-                showToast('Counseling appointment scheduled.', 'success');
+                showToast('Request sent. The admin will review it first.', 'success');
                 renderCounselingModule();
             } catch (error) {
                 showToast(error.message, 'error');
@@ -3134,46 +3227,58 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     };
 
+    // Student cancels their own request
     window.cancelAppointment = (id) => {
-        db.updateAppointmentStatus(id, 'Cancelled', 'Cancelled by student request.');
-        showToast('Appointment cancelled.', 'info');
-        renderCounselingModule();
+        if (!confirm('Cancel this counseling request?')) return;
+        try {
+            db.cancelAppointment(id, currentUser);
+            showToast('Appointment cancelled.', 'info');
+            renderCounselingModule();
+        } catch (error) {
+            showToast(error.message, 'error');
+        }
     };
 
-    window.openUpdateAppointmentModal = (aptId) => {
-        const apts = db.getAppointments();
-        const a = apts.find(x => x.id === aptId);
-        if (!a) return;
+    // Admin and counselor actions: each one opens a small pop-up with an optional note for the student
+    const APT_ACTIONS = {
+        approve:  { title: 'Approve Request',        button: 'Approve & Send to Counselor', run: (a, note) => db.reviewAppointment(a.id, true, note),                     done: 'Approved. The counselor will now confirm it.' },
+        reject:   { title: 'Reject Request',         button: 'Reject Request',              run: (a, note) => db.reviewAppointment(a.id, false, note),                    done: 'Request rejected.' },
+        confirm:  { title: 'Confirm Session',        button: 'Confirm Session',             run: (a, note) => db.respondToAppointment(a.id, currentUser, true, note),     done: 'Session confirmed. The student can see it now.' },
+        decline:  { title: 'Decline Session',        button: 'Decline Session',             run: (a, note) => db.respondToAppointment(a.id, currentUser, false, note),    done: 'Session declined.' },
+        complete: { title: 'Mark Session Completed', button: 'Mark Completed',              run: (a, note) => db.completeAppointment(a.id, currentUser, note),            done: 'Session marked as completed.' },
+        cancel:   { title: 'Cancel Session',         button: 'Cancel Session',              run: (a, note) => db.cancelAppointment(a.id, currentUser, note),              done: 'Session cancelled.' }
+    };
+
+    window.openAppointmentAction = (aptId, action) => {
+        const a = db.getAppointments().find(x => x.id === aptId);
+        const act = APT_ACTIONS[action];
+        if (!a || !act) return;
 
         const body = `
             <p><strong>Student:</strong> ${escapeHtml(a.student_name)}</p>
+            <p><strong>Counselor:</strong> ${escapeHtml(a.counselor_name)}</p>
+            <p><strong>When:</strong> ${a.date} &bull; ${a.time_slot}</p>
             <p><strong>Topic:</strong> ${escapeHtml(a.reason)}</p>
-            <div class="form-group" style="margin-top:1rem;">
-                <label>Status</label>
-                <select id="aptStatus" class="form-control">
-                    <option value="Scheduled" ${a.status === 'Scheduled' ? 'selected' : ''}>Scheduled</option>
-                    <option value="Completed" ${a.status === 'Completed' ? 'selected' : ''}>Completed</option>
-                    <option value="Cancelled" ${a.status === 'Cancelled' ? 'selected' : ''}>Cancelled</option>
-                </select>
-            </div>
-            <div class="form-group">
-                <label>Counselor Confidential Advice / Record Notes</label>
-                <textarea id="aptNotes" class="form-control" rows="3">${escapeHtml(a.notes || '')}</textarea>
+            <div class="form-group qb-row-gap">
+                <label>Note for the student (optional)</label>
+                <textarea id="aptActionNote" class="form-control" rows="3" placeholder="Leave empty to use the standard message"></textarea>
             </div>
         `;
 
-        openModal('Manage Counseling Session', body, `
-            <button class="btn-secondary" onclick="closeModal()">Cancel</button>
-            <button class="btn-primary" id="btnSaveAptStatus">Update Session</button>
+        openModal(act.title, body, `
+            <button class="btn-secondary" onclick="closeModal()">Close</button>
+            <button class="btn-primary" id="btnAptActionGo">${act.button}</button>
         `);
 
-        document.getElementById('btnSaveAptStatus').addEventListener('click', () => {
-            const st = document.getElementById('aptStatus').value;
-            const notes = document.getElementById('aptNotes').value.trim();
-            db.updateAppointmentStatus(aptId, st, notes);
-            closeModal();
-            showToast('Counseling record updated.', 'success');
-            renderCounselingModule();
+        document.getElementById('btnAptActionGo').addEventListener('click', () => {
+            try {
+                act.run(a, document.getElementById('aptActionNote').value.trim());
+                closeModal();
+                showToast(act.done, 'success');
+                renderCounselingModule();
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
         });
     };
 

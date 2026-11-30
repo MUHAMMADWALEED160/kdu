@@ -26,6 +26,7 @@ The portal features dedicated UI rendering and permissions for **Students** and 
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Student** | `student@kduniv.ac.kr` | `password123` | Min-Jun Kim | `2026-KD1042` | Access student submission forms, registration buttons, personal records, and borrow/booking tools. |
 | **Admin** | `admin@kduniv.ac.kr` | `admin123` | Prof. David Park (Director) | `KDU-ADM-01` | Full administrative control: post notices, build quizzes, grade submissions, manage facilities, and manage attendees. |
+| **Counselor** | `counselor@kduniv.ac.kr` | `counsel123` | Dr. Ji-Hye Song, Ph.D. | `KDU-CNS-01` | Sees only the Counseling module: confirms or declines sessions the admin approved for her, and marks them completed. Other counselor logins: `marcus@kduniv.ac.kr`, `subin@kduniv.ac.kr` (same password). |
 
 > **Tip:** On the Sign In screen, click **"👨‍🎓 Student Demo"** or **"🛡️ Admin Demo"** for instant 1-click test login.
 
@@ -41,7 +42,7 @@ The dashboard features a responsive sidebar (it collapses to icons on desktop an
 
 ### Home · What’s New (first page after login)
 - **Update banner:** a Chrome Web Store–style carousel showing the latest urgent notice, the next event, a quiz you haven’t taken, the next assignment deadline and a campus screening. It changes every 6 seconds, with arrows and dots, and pauses while the mouse is on it.
-- **“You might like”:** four suggestions picked for the student (a club they haven’t joined, an event they haven’t registered for, a quiz they haven’t taken, a book that’s available). Admins see **“What needs attention”** instead: ungraded submissions, scheduled counseling sessions, active bookings and open lost & found items.
+- **“You might like”:** four suggestions picked for the student (a club they haven’t joined, an event they haven’t registered for, a quiz they haven’t taken, a book that’s available). Admins see **“What needs attention”** instead: ungraded submissions, counseling requests to approve, active bookings and open lost & found items.
 - **Latest activity:** the newest notices and club bulletins.
 
 ### 1. University Information & Lost/Found System
@@ -94,8 +95,9 @@ The dashboard features a responsive sidebar (it collapses to icons on desktop an
 
 ### 10. Student Counseling Appointment System
 - **Specialist Profiles:** Licensed psychologists and academic advisors with office locations, specializations, and available days.
-- **Booking Form:** Select counselor, date, time slot, and session mode (In-Person Office 104 vs. Confidential Zoom Call). Bookings must fall on the counselor's working days; neither the counselor nor the student can be double-booked.
-- **History Ledger:** Students view scheduled sessions; Admins/Counselors update session statuses and document confidential consultation advice.
+- **Request Form:** Select counselor, date, time slot, and session mode (in person at that counselor's office, or a confidential Zoom call). Requests must fall on the counselor's working days, cannot use a slot that has already started today, and neither the counselor nor the student can be double-booked.
+- **Three-step approval:** Student requests (**Pending**) → Admin approves or rejects (**Awaiting counselor**) → the counselor logs in and confirms or declines (**Confirmed**) → after the session the counselor marks it **Completed**. Each step can add a note that the student sees.
+- **Tracking:** Every row shows three dots (Requested · Admin approved · Counselor confirmed) that turn green as each step is done, or red where a request was stopped. Students can cancel a request that is still open.
 
 ---
 

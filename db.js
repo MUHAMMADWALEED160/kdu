@@ -41,6 +41,21 @@ function daysFromToday(n) {
     return localDateStr(new Date(Date.now() + n * 86400000));
 }
 
+// Short weekday name ("Mon", "Tue", ...) of a "YYYY-MM-DD" date
+function weekdayOf(dateStr) {
+    return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(dateStr + 'T00:00:00').getDay()];
+}
+
+// First date, at least `fromDays` days from today, that falls on one of
+// the listed weekdays (e.g. "Mon, Wed, Fri"). Used for counselor days.
+function nextWorkingDay(availableDays, fromDays = 1) {
+    for (let i = fromDays; i < fromDays + 7; i++) {
+        const d = daysFromToday(i);
+        if (availableDays.includes(weekdayOf(d))) return d;
+    }
+    return daysFromToday(fromDays);
+}
+
 // =============================================================================
 // SEED DATA GENERATORS
 // =============================================================================
@@ -65,6 +80,43 @@ const SEED_USERS = [
         student_id: 'KDU-ADM-01',
         department: 'Academic & Student Affairs',
         semester: 'Faculty / Staff',
+        created_at: new Date().toISOString()
+    },
+    // Counselor (teacher) accounts: counselor_id links each login to a counselor below
+    {
+        id: 'usr_cns_1',
+        email: 'counselor@kduniv.ac.kr',
+        password: 'counsel123',
+        role: 'counselor',
+        counselor_id: 'cns_1',
+        full_name: 'Dr. Ji-Hye Song, Ph.D.',
+        student_id: 'KDU-CNS-01',
+        department: 'Student Wellness Center',
+        semester: 'Counseling Staff',
+        created_at: new Date().toISOString()
+    },
+    {
+        id: 'usr_cns_2',
+        email: 'marcus@kduniv.ac.kr',
+        password: 'counsel123',
+        role: 'counselor',
+        counselor_id: 'cns_2',
+        full_name: 'Prof. Marcus Williams',
+        student_id: 'KDU-CNS-02',
+        department: 'Global Affairs Center',
+        semester: 'Counseling Staff',
+        created_at: new Date().toISOString()
+    },
+    {
+        id: 'usr_cns_3',
+        email: 'subin@kduniv.ac.kr',
+        password: 'counsel123',
+        role: 'counselor',
+        counselor_id: 'cns_3',
+        full_name: 'Counselor Su-Bin Lee',
+        student_id: 'KDU-CNS-03',
+        department: 'Career Center',
+        semester: 'Counseling Staff',
         created_at: new Date().toISOString()
     }
 ];
@@ -581,14 +633,33 @@ const SEED_APPOINTMENTS = [
         counselor_name: 'Dr. Ji-Hye Song, Ph.D.',
         user_id: 'usr_student_1',
         student_name: 'Min-Jun Kim',
-        date: daysFromToday(3),
+        date: nextWorkingDay('Mon, Wed, Fri', 3),
         time_slot: '11:00 - 11:50',
-        session_type: 'In-Person (Office 104)',
+        session_type: 'In-Person (Student Wellness Center Room 104)',
         reason: 'Midterm course load planning and study strategies.',
-        status: 'Scheduled',
-        notes: 'Initial consultation request confirmed.'
+        status: 'Confirmed',
+        notes: 'Confirmed by counselor. See you at the session.'
+    },
+    {
+        id: 'apt_2',
+        counselor_id: 'cns_3',
+        counselor_name: 'Counselor Su-Bin Lee',
+        user_id: 'usr_student_1',
+        student_name: 'Min-Jun Kim',
+        date: nextWorkingDay('Mon, Tue, Thu, Fri', 4),
+        time_slot: '14:00 - 14:50',
+        session_type: 'In-Person (Career Center Room 108)',
+        reason: 'Resume review before applying for a summer internship.',
+        status: 'Pending',
+        notes: 'Request sent. Waiting for admin approval.'
     }
 ];
+
+// Counseling request flow:
+//   Student requests -> Pending -> admin approves -> Approved -> counselor confirms -> Confirmed -> Completed
+//   Side exits: Rejected (by admin), Declined (by counselor), Cancelled (by student or admin)
+// These three statuses still hold the time slot:
+const APT_ACTIVE = ['Pending', 'Approved', 'Confirmed'];
 
 // Which seed list fills which localStorage key
 const SEED_TABLES = {
@@ -630,6 +701,18 @@ class KduLocalDatabase {
                 localStorage.setItem(key, JSON.stringify(SEED_TABLES[key]));
             }
         });
+
+        // Browsers that already had data from an older version:
+        // add the counselor logins, and rename the old 'Scheduled' status to 'Confirmed'
+        const users = this._get(KDU_KEYS.USERS);
+        const missing = SEED_USERS.filter(s => !users.some(u => u.id === s.id || u.email === s.email));
+        if (missing.length) this._set(KDU_KEYS.USERS, users.concat(missing));
+
+        const apts = this._get(KDU_KEYS.APPOINTMENTS);
+        if (apts.some(a => a.status === 'Scheduled')) {
+            apts.forEach(a => { if (a.status === 'Scheduled') a.status = 'Confirmed'; });
+            this._set(KDU_KEYS.APPOINTMENTS, apts);
+        }
     }
 
     _get(key) {
@@ -1347,43 +1430,52 @@ class KduLocalDatabase {
         return apts;
     }
 
-    createAppointment({ counselorId, user, date, timeSlot, sessionType, reason }) {
-        const counselors = this._get(KDU_KEYS.COUNSELORS);
-        const cns = counselors.find(c => c.id === counselorId);
-        if (!cns) throw new Error('Counselor not found.');
-        if (date < localDateStr()) throw new Error('You cannot book an appointment for a past date.');
-
-        // The counselor must work on that weekday (available_days is e.g. "Mon, Wed, Fri")
-        const dayName = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(date + 'T00:00:00').getDay()];
-        if (!cns.available_days.includes(dayName)) {
+    // Checks shared by booking and by an admin re-opening a session:
+    // the counselor works that day, and neither the student nor the
+    // counselor already has a session in that slot.
+    _checkAppointmentSlot(cns, userId, date, timeSlot, ignoreId = null) {
+        if (!cns.available_days.includes(weekdayOf(date))) {
             throw new Error(`${cns.name} is only available on ${cns.available_days}.`);
         }
 
-        const apts = this._get(KDU_KEYS.APPOINTMENTS);
-
-        // The same student cannot be in two sessions at the same time
-        const studentBusy = apts.some(a =>
-            a.user_id === user.id &&
+        const active = this._get(KDU_KEYS.APPOINTMENTS).filter(a =>
+            a.id !== ignoreId &&
             a.date === date &&
             a.time_slot === timeSlot &&
-            a.status !== 'Cancelled'
+            APT_ACTIVE.includes(a.status)
         );
-        if (studentBusy) {
-            throw new Error(`You already have another counseling session at ${timeSlot} on ${date}.`);
+
+        // The same student cannot be in two sessions at the same time
+        if (active.some(a => a.user_id === userId)) {
+            throw new Error(`This student already has another counseling session at ${timeSlot} on ${date}.`);
         }
-
-        // Overlap check for this counselor
-        const conflict = apts.some(a => 
-            a.counselor_id === counselorId && 
-            a.date === date && 
-            a.time_slot === timeSlot && 
-            a.status !== 'Cancelled'
-        );
-
-        if (conflict) {
+        // The counselor cannot see two students at the same time
+        if (active.some(a => a.counselor_id === cns.id)) {
             throw new Error(`Counselor ${cns.name} already has an appointment booked at ${timeSlot} on ${date}.`);
         }
+    }
 
+    createAppointment({ counselorId, user, date, timeSlot, sessionType, reason }) {
+        if (!user || user.role === 'admin') throw new Error('Only students can request counseling sessions.');
+        const cns = this._get(KDU_KEYS.COUNSELORS).find(c => c.id === counselorId);
+        if (!cns) throw new Error('Counselor not found.');
+        if (!reason || !reason.trim()) throw new Error('Please describe the consultation topic.');
+
+        const today = localDateStr();
+        if (date < today) throw new Error('You cannot book an appointment for a past date.');
+
+        // Today: the slot must not have started yet (slot looks like "14:00 - 14:50")
+        if (date === today) {
+            const now = new Date();
+            const nowHHMM = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+            if (timeSlot.slice(0, 5) <= nowHHMM) {
+                throw new Error(`The ${timeSlot} slot has already started today. Please pick a later slot or another day.`);
+            }
+        }
+
+        this._checkAppointmentSlot(cns, user.id, date, timeSlot);
+
+        const apts = this._get(KDU_KEYS.APPOINTMENTS);
         const apt = {
             id: 'apt_' + Date.now(),
             counselor_id: counselorId,
@@ -1392,10 +1484,10 @@ class KduLocalDatabase {
             student_name: user.full_name,
             date,
             time_slot: timeSlot,
-            session_type: sessionType || 'In-Person (Office)',
+            session_type: sessionType || `In-Person (${cns.office})`,
             reason: reason.trim(),
-            status: 'Scheduled',
-            notes: 'Appointment request confirmed.'
+            status: 'Pending',
+            notes: 'Request sent. Waiting for admin approval.'
         };
 
         apts.unshift(apt);
@@ -1403,14 +1495,70 @@ class KduLocalDatabase {
         return apt;
     }
 
-    updateAppointmentStatus(id, newStatus, counselorNotes = null) {
+    // Finds one appointment; returns the full list too so it can be saved back
+    _findAppointment(id) {
         const apts = this._get(KDU_KEYS.APPOINTMENTS);
         const a = apts.find(x => x.id === id);
-        if (a) {
-            a.status = newStatus;
-            if (counselorNotes !== null) a.notes = counselorNotes;
-            this._set(KDU_KEYS.APPOINTMENTS, apts);
+        if (!a) throw new Error('Appointment not found.');
+        return { apts, a };
+    }
+
+    // Step 2 (admin): approve or reject a Pending request
+    reviewAppointment(id, approve, note = '') {
+        const { apts, a } = this._findAppointment(id);
+        if (a.status !== 'Pending') throw new Error('Only pending requests can be approved or rejected.');
+
+        if (approve) {
+            if (a.date < localDateStr()) throw new Error('This request is for a past date. Reject it instead.');
+            a.status = 'Approved';
+            a.notes = note || 'Approved by admin. Waiting for the counselor to confirm.';
+        } else {
+            a.status = 'Rejected';
+            a.notes = note || 'Request rejected by admin.';
         }
+        this._set(KDU_KEYS.APPOINTMENTS, apts);
+    }
+
+    // Step 3 (counselor): confirm or decline a request the admin approved
+    respondToAppointment(id, counselorUser, accept, note = '') {
+        const { apts, a } = this._findAppointment(id);
+        if (!counselorUser || counselorUser.role !== 'counselor' || counselorUser.counselor_id !== a.counselor_id) {
+            throw new Error('Only the assigned counselor can confirm this session.');
+        }
+        if (a.status !== 'Approved') throw new Error('Only admin-approved requests can be confirmed or declined.');
+
+        a.status = accept ? 'Confirmed' : 'Declined';
+        a.notes = note || (accept
+            ? 'Confirmed by counselor. See you at the session.'
+            : 'The counselor is not available for this slot. Please request another time.');
+        this._set(KDU_KEYS.APPOINTMENTS, apts);
+    }
+
+    // Step 4 (counselor): close a confirmed session on or after its date
+    completeAppointment(id, counselorUser, note = '') {
+        const { apts, a } = this._findAppointment(id);
+        if (!counselorUser || counselorUser.role !== 'counselor' || counselorUser.counselor_id !== a.counselor_id) {
+            throw new Error('Only the assigned counselor can complete this session.');
+        }
+        if (a.status !== 'Confirmed') throw new Error('Only confirmed sessions can be completed.');
+        if (a.date > localDateStr()) {
+            throw new Error(`This session is on ${a.date}. It can be marked Completed on or after that day.`);
+        }
+        a.status = 'Completed';
+        a.notes = note || 'Session completed.';
+        this._set(KDU_KEYS.APPOINTMENTS, apts);
+    }
+
+    // Student cancels their own request, or admin cancels any active one
+    cancelAppointment(id, user, note = '') {
+        const { apts, a } = this._findAppointment(id);
+        const isAdmin = user && user.role === 'admin';
+        if (!isAdmin && (!user || a.user_id !== user.id)) throw new Error('You can only cancel your own appointments.');
+        if (!APT_ACTIVE.includes(a.status)) throw new Error('This appointment is already closed.');
+
+        a.status = 'Cancelled';
+        a.notes = note || (isAdmin ? 'Cancelled by admin.' : 'Cancelled by student request.');
+        this._set(KDU_KEYS.APPOINTMENTS, apts);
     }
 
     // -------------------------------------------------------------------------

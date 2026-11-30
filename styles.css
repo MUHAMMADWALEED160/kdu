@@ -1697,3 +1697,41 @@ body {
   .card::after, .foryou-card::after, .sidebar-nav-item button::after, .btn-primary::after { display: none; }
   .card:hover, .foryou-card:hover, .btn-primary:hover { transform: none; }
 }
+
+/* ==============================================================================
+   COUNSELING: request -> admin approval -> counselor confirmation
+   ============================================================================== */
+.role-pill.counselor { background-color: #DDF5F6; color: #0E7490; }
+.btn-demo-pill.counselor-demo { color: #0E7490; border-color: #A5E3EC; background-color: #E6F8FB; }
+.btn-demo-pill.counselor-demo:hover { background-color: #C9EFF5; }
+
+.btn-xs { font-size: 0.75rem; padding: 0.35rem 0.8rem; }
+.text-danger { color: var(--status-danger); }
+.apt-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+
+/* Banner: how many requests are waiting for this person */
+.apt-waiting {
+  margin-bottom: 1.5rem;
+  padding: 0.85rem 1.1rem;
+  border-radius: 14px;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+.apt-waiting strong { font-size: 1.1rem; color: var(--primary); margin-right: 0.25rem; }
+.apt-waiting.has-items { border-left: 4px solid var(--kdu-gold); color: var(--text-main); }
+
+/* Three dots: Requested -> Admin approved -> Counselor confirmed */
+.apt-steps { display: flex; align-items: center; margin-top: 0.45rem; }
+.apt-step {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--border-strong);
+  flex-shrink: 0;
+}
+.apt-step.done { background: var(--status-success); }
+.apt-step.stop { background: var(--status-danger); }
+.apt-step-line { width: 18px; height: 2px; background: var(--border-subtle); }
